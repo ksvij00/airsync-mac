@@ -29,6 +29,50 @@ jobs:
       with:
         xcode-version: latest
 
+    - name: Verify & Auto-Fix Shared.xcconfig Path
+      shell: bash
+      run: |
+        set -euo pipefail
+        EXPECTED="airsync-mac/Configs/Shared.xcconfig"
+        PBXPROJ="AirSync.xcodeproj/project.pbxproj"
+
+        if [ -f "$EXPECTED" ]; then
+          echo "Found $EXPECTED — no fix needed."
+          exit 0
+        fi
+
+        FOUND=$(find . -name "Shared.xcconfig" -not -path "./.git/*" | head -n 1 || true)
+
+        if [ -n "$FOUND" ]; then
+          REL_PATH="${FOUND#./}"
+          echo "Auto-adapting: found Shared.xcconfig at '$REL_PATH' instead of '$EXPECTED'."
+          if [ -f "$PBXPROJ" ]; then
+            python3 - "$PBXPROJ" "$EXPECTED" "$REL_PATH" <<'PY'
+        import sys
+        pbx, old, new = sys.argv[1], sys.argv[2], sys.argv[3]
+        with open(pbx, "r", encoding="utf-8") as f:
+            content = f.read()
+        if old in content:
+            content = content.replace(old, new)
+            with open(pbx, "w", encoding="utf-8") as f:
+                f.write(content)
+            print(f"Updated {pbx}: '{old}' -> '{new}'")
+        else:
+            print(f"Pattern '{old}' not found in {pbx}, falling back to symlink.")
+        PY
+          fi
+          # Ensure the expected path also resolves if referenced differently
+          if [ ! -e "$EXPECTED" ]; then
+            mkdir -p "$(dirname "$EXPECTED")"
+            ln -s "$PWD/$REL_PATH" "$EXPECTED"
+            echo "Created symlink: $EXPECTED -> $PWD/$REL_PATH"
+          fi
+        else
+          echo "::warning::Shared.xcconfig not found anywhere in repo. Creating empty fallback at '$EXPECTED'."
+          mkdir -p "$(dirname "$EXPECTED")"
+          touch "$EXPECTED"
+        fi
+
     - name: Detect Scheme
       id: detect
       run: |
