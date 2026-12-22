@@ -29,36 +29,55 @@ jobs:
       with:
         xcode-version: latest
 
+    - name: Detect Scheme
+      id: detect
+      run: |
+        xcodebuild -list
+        SCHEME=$(xcodebuild -list -json | python3 -c "import sys, json; data = json.load(sys.stdin); print(data['project']['schemes'][0])")
+        echo "Detected scheme: $SCHEME"
+        echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+      shell: bash
+
     - name: Build Debug
       run: |
-        xcodebuild -scheme airsync-mac -configuration Debug clean build | xcpretty
+        set -o pipefail
+        xcodebuild -scheme "${{ steps.detect.outputs.scheme }}" -configuration Debug clean build | xcpretty
+      shell: bash
 
     - name: Build Release
       run: |
-        xcodebuild -scheme airsync-mac -configuration Release clean build | xcpretty
+        set -o pipefail
+        xcodebuild -scheme "${{ steps.detect.outputs.scheme }}" -configuration Release clean build | xcpretty
+      shell: bash
 
     - name: Archive Debug Build Artifacts
       if: success()
       run: |
+        set -o pipefail
         mkdir -p build-artifacts/Debug
-        cp -R "$(xcodebuild -scheme airsync-mac -configuration Debug -showBuildSettings | grep -m 1 BUILD_DIR | awk '{print $3}')/Debug/"* build-artifacts/Debug/
+        BUILD_DIR=$(xcodebuild -scheme "${{ steps.detect.outputs.scheme }}" -configuration Debug -showBuildSettings | grep -m 1 'BUILD_DIR =' | awk '{print $3}')
+        cp -R "${BUILD_DIR}/Debug/"* build-artifacts/Debug/
       shell: bash
 
     - name: Archive Release Build Artifacts
       if: success()
       run: |
+        set -o pipefail
         mkdir -p build-artifacts/Release
-        cp -R "$(xcodebuild -scheme airsync-mac -configuration Release -showBuildSettings | grep -m 1 BUILD_DIR | awk '{print $3}')/Release/"* build-artifacts/Release/
+        BUILD_DIR=$(xcodebuild -scheme "${{ steps.detect.outputs.scheme }}" -configuration Release -showBuildSettings | grep -m 1 'BUILD_DIR =' | awk '{print $3}')
+        cp -R "${BUILD_DIR}/Release/"* build-artifacts/Release/
       shell: bash
 
     - name: Upload Debug Build Artifacts
+      if: success()
       uses: actions/upload-artifact@v4
       with:
-        name: AirSync-Debug
+        name: AirSync-Debug-${{ matrix.os }}
         path: build-artifacts/Debug
 
     - name: Upload Release Build Artifacts
+      if: success()
       uses: actions/upload-artifact@v4
       with:
-        name: AirSync-Release
+        name: AirSync-Release-${{ matrix.os }}
         path: build-artifacts/Release
