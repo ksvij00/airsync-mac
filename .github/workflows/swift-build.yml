@@ -14,12 +14,21 @@ jobs:
       fail-fast: false
       matrix:
         os:
+          - macos-15         # macOS 15 Sequoia (Apple Silicon arm64)
+          - macos-26         # macOS 26 Tahoe (Apple Silicon arm64)
+          - xcode-27         # macOS 26 + Xcode 27 image (Apple Silicon arm64)
           - macos-15-intel   # macOS 15 Sequoia (Intel x64)
           - macos-26-intel   # macOS 26 Tahoe (Intel x64)
 
     steps:
     - name: Checkout repository
       uses: actions/checkout@v4
+
+    - name: Create missing xcconfig
+      run: |
+        mkdir -p airsync-mac/Configs
+        touch airsync-mac/Configs/Shared.xcconfig
+      shell: bash
 
     - name: Set up Xcode
       uses: maxim-lobanov/setup-xcode@v1
