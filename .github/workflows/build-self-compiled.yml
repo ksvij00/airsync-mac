@@ -1,0 +1,40 @@
+name: Build AirSync Self Compiled
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Build AirSync Self Compiled
+        run: |
+          xcodebuild \
+            -project AirSync.xcodeproj \
+            -scheme "AirSync Self Compiled" \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package AirSync.app
+        run: |
+          mkdir -p output
+          cp -R "build/Build/Products/Release/AirSync.app" output/
+          cd output
+          zip -r -y AirSync-SelfCompiled.zip AirSync.app
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AirSync-SelfCompiled
+          path: output/AirSync-SelfCompiled.zip
